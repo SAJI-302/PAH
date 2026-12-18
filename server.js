@@ -1,189 +1,126 @@
-require("dotenv").config?.();
 const express = require("express");
-const path = require("path");
-const fs = require("fs");
-const crypto = require("crypto");
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
-const { Redis } = require("@upstash/redis");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
+const fs = require("fs");
+const path = require("path");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-const DATA_DIR = path.join(__dirname, "data");
-const JWT_SECRET = process.env.JWT_SECRET || "development-only-change-this-secret";
-const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "admin@pah.pk").toLowerCase();
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "ChangeThisPassword123!";
-const hasRedis = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
-const redis = hasRedis ? new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN }) : null;
-
+const PORT = process.env.PORT || 10000;
+const JWT_SECRET = process.env.JWT_SECRET || "dev-only-change-this-secret";
+const DATA_FILE = path.join(__dirname, "data.json");
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "80kb" }));
-app.use(express.urlencoded({ extended: false, limit: "80kb" }));
+app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
-app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false }));
+app.use("/api", rateLimit({ windowMs: 60 * 1000, limit: 60 }));
 
-const memory = { users: [], requests: [], issues: [], knowledge: [], directory: [] };
-const keys = ["users", "requests", "issues", "knowledge", "directory"];
-function filePath(k) { return path.join(DATA_DIR, `${k}.json`); }
-async function load(k) {
-  if (redis) {
-    const v = await redis.get(`pah:${k}`);
-    if (v !== null && v !== undefined) return v;
+const starter = [
+ {id:"nadra-cnic",title:"CNIC / شناختی کارڈ سے متعلق رہنمائی",category:"Government",keywords:["cnic","nadra","identity card","شناختی کارڈ","نادرا","ب فارم","b-form","smart card"],province:"Pakistan",summary:"CNIC یا NADRA کی سروس کے لیے قریبی NADRA مرکز اور سرکاری آن لائن معلومات استعمال کریں۔",steps:["اپنی مطلوبہ سروس (نیا CNIC، تجدید، ترمیم یا گمشدہ کارڈ) واضح کریں۔","NADRA کی سرکاری ویب سائٹ پر متعلقہ سروس اور موجودہ تقاضے دیکھیں۔","درخواست سے پہلے اصل دستاویزات اور موجودہ فیس کی تصدیق کریں۔","ضرورت ہو تو قریبی NADRA Registration Centre سے رجوع کریں۔"],documents:["متعلقہ اصل شناختی/خاندانی دستاویزات؛ درست فہرست سروس کے مطابق NADRA سے چیک کریں۔"],fee:"فیس سروس کے مطابق بدل سکتی ہے؛ NADRA سے موجودہ فیس کی تصدیق کریں۔",officialUrl:"https://www.nadra.gov.pk/",contact:"NADRA سرکاری ویب سائٹ پر موجودہ رابطہ معلومات دیکھیں۔",sourceUrl:"https://www.nadra.gov.pk/",verifiedAt:"2026-12-18",published:true},
+ {id:"passport",title:"پاکستانی پاسپورٹ کے لیے رہنمائی",category:"Government",keywords:["passport","پاسپورٹ","renew passport","passport office"],province:"Pakistan",summary:"پاسپورٹ کی درخواست، تجدید اور فیس کے لیے Directorate General of Immigration & Passports کی سرکاری معلومات دیکھیں۔",steps:["پاسپورٹ کی قسم اور مطلوبہ سروس منتخب کریں۔","سرکاری ویب سائٹ پر تازہ دستاویزات، فیس اور اپائنٹمنٹ/دفتر کی ہدایات چیک کریں۔","درخواست جمع کرانے سے پہلے تمام معلومات اور تقاضوں کی تصدیق کریں۔"],documents:["درکار دستاویزات درخواست گزار کی صورتحال اور سروس کے مطابق مختلف ہو سکتی ہیں؛ سرکاری فہرست دیکھیں۔"],fee:"موجودہ فیس سرکاری ویب سائٹ سے چیک کریں۔",officialUrl:"https://dgip.gov.pk/",contact:"سرکاری ویب سائٹ پر دفتر اور رابطہ تفصیل دیکھیں۔",sourceUrl:"https://dgip.gov.pk/",verifiedAt:"2026-12-18",published:true},
+ {id:"bisp",title:"BISP / بینظیر کفالت پروگرام",category:"Financial Help",keywords:["bisp","benazir","kafalat","8171","احساس","بینظیر","مالی امداد"],province:"Pakistan",summary:"BISP اہلیت اور ادائیگی سے متعلق معلومات صرف سرکاری ذرائع سے چیک کریں۔ کسی ایجنٹ کو فیس یا OTP نہ دیں۔",steps:["BISP کی سرکاری ویب سائٹ پر تازہ پروگرام معلومات دیکھیں۔","اہلیت یا سروے کے لیے سرکاری BISP طریقہ اختیار کریں۔","کسی غیر سرکاری نمبر یا شخص کو رقم، پاس ورڈ یا OTP نہ دیں۔"],documents:["درکار دستاویزات اور سروے کی شرائط BISP کی سرکاری ہدایات سے معلوم کریں۔"],fee:"سرکاری رجسٹریشن/معلومات کے لیے کسی ایجنٹ کو رقم نہ دیں؛ تازہ ہدایات BISP سے چیک کریں۔",officialUrl:"https://www.bisp.gov.pk/",contact:"BISP کی سرکاری ویب سائٹ پر رابطہ تفصیل دیکھیں۔",sourceUrl:"https://www.bisp.gov.pk/",verifiedAt:"2026-12-18",published:true},
+ {id:"jobs-njp",title:"سرکاری نوکریاں / National Jobs Portal",category:"Jobs & Careers",keywords:["government job","jobs","vacancy","njp","سرکاری نوکری","ملازمت","job apply"],province:"Pakistan",summary:"سرکاری ملازمتوں کے لیے اشتہار، اہلیت، آخری تاریخ اور درخواست کا طریقہ اصل پورٹل پر چیک کریں۔",steps:["اپنی تعلیم، عمر اور ڈومیسائل کے مطابق آسامی تلاش کریں۔","اشتہار میں اہلیت، کوٹہ، فیس اور آخری تاریخ پڑھیں۔","صرف سرکاری پورٹل یا اشتہار میں دیے گئے طریقے سے درخواست دیں۔"],documents:["CNIC، تعلیمی اسناد، ڈومیسائل اور تصویر وغیرہ صرف اسی صورت میں جب اشتہار طلب کرے۔"],fee:"ہر آسامی کی فیس مختلف ہو سکتی ہے؛ اشتہار دیکھیں۔",officialUrl:"https://njp.gov.pk/",contact:"پورٹل پر موجودہ ہیلپ/رابطہ معلومات دیکھیں۔",sourceUrl:"https://njp.gov.pk/",verifiedAt:"2026-12-18",published:true},
+ {id:"fbr-tax",title:"FBR ٹیکس / NTN رہنمائی",category:"Government",keywords:["fbr","ntn","tax","income tax","فائلر","ٹیکس","ایف بی آر"],province:"Pakistan",summary:"ٹیکس رجسٹریشن اور فائلنگ کے لیے FBR کے سرکاری IRIS پورٹل اور ہدایات استعمال کریں۔",steps:["اپنی ضرورت (رجسٹریشن، ریٹرن یا پروفائل اپڈیٹ) طے کریں۔","FBR کی سرکاری ویب سائٹ اور IRIS پر موجودہ ہدایات دیکھیں۔","اپنی ذاتی لاگ اِن معلومات کسی دوسرے شخص کو نہ دیں۔"],documents:["دستاویزات کیس اور ٹیکس حیثیت کے مطابق مختلف ہیں؛ FBR کی ہدایات دیکھیں۔"],fee:"سرکاری ہدایات سے موجودہ لاگو فیس/ٹیکس کی تصدیق کریں۔",officialUrl:"https://iris.fbr.gov.pk/",contact:"https://www.fbr.gov.pk/",sourceUrl:"https://www.fbr.gov.pk/",verifiedAt:"2026-12-18",published:true},
+ {id:"education-hec",title:"HEC ڈگری تصدیق",category:"Education",keywords:["hec","degree attestation","degree verification","ڈگری تصدیق","ایچ ای سی"],province:"Pakistan",summary:"HEC ڈگری اٹیسٹیشن کے لیے HEC کے سرکاری پورٹل پر موجودہ طریقہ اور فیس دیکھیں۔",steps:["HEC کی سرکاری ویب سائٹ پر ڈگری اٹیسٹیشن کا طریقہ پڑھیں۔","آن لائن پورٹل پر اکاؤنٹ اور درخواست سے متعلق ہدایات پر عمل کریں۔","اپائنٹمنٹ/کورئیر اور اصل دستاویزات کی تازہ شرائط چیک کریں۔"],documents:["ڈگری، ٹرانسکرپٹ اور شناختی دستاویزات درکار ہو سکتی ہیں؛ مکمل فہرست HEC سے چیک کریں۔"],fee:"موجودہ فیس HEC پورٹل پر چیک کریں۔",officialUrl:"https://eservices.hec.gov.pk/",contact:"https://www.hec.gov.pk/",sourceUrl:"https://www.hec.gov.pk/",verifiedAt:"2026-12-18",published:true}
+];
+
+let db = {solutions:starter, requests:[], issues:[]};
+async function redis(cmd, ...args) {
+ const url=process.env.UPSTASH_REDIS_REST_URL, token=process.env.UPSTASH_REDIS_REST_TOKEN;
+ if(!url || !token) return null;
+ const res=await fetch(url,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify([cmd,...args])});
+ if(!res.ok) throw new Error("Upstash request failed");
+ return (await res.json()).result;
+}
+async function loadDB(){
+ try {
+  const raw=await redis("GET","pah:v3:db");
+  if(raw){
+   const saved=JSON.parse(raw);
+   db={...db,...saved,
+    solutions:Array.isArray(saved.solutions)?saved.solutions:db.solutions,
+    requests:Array.isArray(saved.requests)?saved.requests:db.requests,
+    issues:Array.isArray(saved.issues)?saved.issues:db.issues
+   };
+   return;
   }
-  try { return JSON.parse(fs.readFileSync(filePath(k), "utf8")); } catch { return memory[k]; }
+ } catch(e){console.error("Redis load:",e.message);}
+ try {if(fs.existsSync(DATA_FILE)) db={...db,...JSON.parse(fs.readFileSync(DATA_FILE,"utf8"))};}catch(e){console.error(e);}
 }
-async function save(k, value) {
-  memory[k] = value;
-  if (redis) await redis.set(`pah:${k}`, value);
-  else {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(filePath(k), JSON.stringify(value, null, 2));
-  }
+async function saveDB(){
+ try {const s=JSON.stringify(db); const r=await redis("SET","pah:v3:db",s); if(r!==null)return;}
+ catch(e){console.error("Redis save:",e.message);}
+ fs.writeFileSync(DATA_FILE,JSON.stringify(db,null,2));
 }
-async function init() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  for (const k of keys) {
-    let v = await load(k);
-    if ((!Array.isArray(v) || v.length === 0) && k === "knowledge") {
-      try { v = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "knowledge.json"), "utf8")); } catch { v = []; }
-      await save(k, v);
-    }
-    memory[k] = Array.isArray(v) ? v : [];
-  }
+function auth(req,res,next){
+ const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
+ try{req.admin=jwt.verify(token,JWT_SECRET);next();}catch(e){res.status(401).json({error:"Please sign in again."});}
 }
-function clean(s, max=1500) { return String(s || "").trim().slice(0, max); }
-function makeToken(user) { return jwt.sign({ id:user.id, email:user.email, role:user.role }, JWT_SECRET, { expiresIn:"7d" }); }
-function auth(req,res,next) {
-  const h = req.headers.authorization || "";
-  try { req.user = jwt.verify(h.replace(/^Bearer\s+/i, ""), JWT_SECRET); next(); }
-  catch { res.status(401).json({ error:"Please sign in again." }); }
+function norm(s){return String(s||"").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}\s-]/gu," ").replace(/\s+/g," ").trim();}
+function scoreSolution(q, item){
+ const query=norm(q); if(!query)return 0;
+ const words=query.split(" ").filter(w=>w.length>1);
+ let score=0;
+ const title=norm(item.title), cat=norm(item.category), keys=(item.keywords||[]).map(norm), summary=norm(item.summary);
+ for(const w of words){
+  if(title.includes(w))score+=4;
+  if(keys.some(k=>k===w || k.includes(w) || w.includes(k)))score+=5;
+  if(summary.includes(w))score+=1;
+  if(cat.includes(w))score+=1;
+ }
+ const phrase=keys.find(k=>k.length>3 && query.includes(k));
+ if(phrase)score+=6;
+ return score;
 }
-function admin(req,res,next) { if (req.user?.role !== "admin") return res.status(403).json({error:"Admin access required."}); next(); }
-function norm(s) { return String(s || "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " "); }
-function scoreRecord(record, query) {
-  const q = norm(query);
-  const terms = q.split(/\s+/).filter(w => w.length > 2);
-  const hay = norm([record.title, record.category, record.summary, ...(record.keywords || [])].join(" "));
-  let score = 0;
-  for (const t of terms) if (hay.includes(t)) score += 1;
-  if (norm(record.title).includes(q) && q.length > 4) score += 4;
-  return score;
-}
-async function retrieve(problem, city) {
-  const all = await load("knowledge");
-  return all.map(r => ({...r, _score:scoreRecord(r, `${problem} ${city || ""}`)}))
-    .filter(r => r._score > 0).sort((a,b)=>b._score-a._score).slice(0,4);
-}
-async function aiCompose(problem, city, language, records) {
-  if (!process.env.OPENAI_API_KEY || !records.length) return null;
-  try {
-    const OpenAI = require("openai");
-    const client = new OpenAI({ apiKey:process.env.OPENAI_API_KEY });
-    const safeRecords = records.map(({_score, ...r})=>r);
-    const completion = await client.chat.completions.create({
-      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-      temperature: 0.2,
-      messages: [
-        { role:"system", content:"You are Pakistan Awam Help (PAH), an independent public guidance assistant. Answer in the user's requested language. Use ONLY the supplied PAH knowledge records. Never invent fees, deadlines, eligibility, phone numbers, addresses, or links. If records do not directly answer the question, clearly say what is missing and ask the user to verify with the named official source. Do not claim to submit applications or contact departments. Give concise numbered steps, documents, fee/time only if present, and official links. Flag any record marked Needs rechecking. Do not request CNIC images, passwords, OTPs, bank details, or unnecessary sensitive data." },
-        { role:"user", content:JSON.stringify({ problem, city, language, approved_records:safeRecords }) }
-      ]
-    });
-    return completion.choices?.[0]?.message?.content || null;
-  } catch (e) {
-    console.error("AI compose error:", e.message);
-    return null;
-  }
-}
-app.get("/api/health", (req,res)=>res.json({ok:true, app:"Pakistan Awam Help", version:"3.0", storage:redis?"Upstash":"Local file (not durable on Render)", ai:!!process.env.OPENAI_API_KEY}));
-app.get("/api/public-info", async (req,res)=>{
-  const dir = await load("directory");
-  res.json({categories:["Jobs & Careers","Education","Health","Government","Financial Help","Daily Life","Legal Help","Emergency","Public Voice","Business Help"], directory:dir.filter(x=>x.published)});
+app.get("/api/health",(req,res)=>res.json({ok:true,service:"PAH",version:"3.0"}));
+app.post("/api/solve",async(req,res)=>{
+ const {problem,location="",language="ur"}=req.body||{};
+ if(!problem || String(problem).trim().length<5)return res.status(400).json({error:"Please describe your problem in a little more detail."});
+ const matches=db.solutions.filter(x=>x.published!==false).map(x=>({...x,_score:scoreSolution(problem,x)})).filter(x=>x._score>=3).sort((a,b)=>b._score-a._score).slice(0,3);
+ if(!matches.length){
+  const ref="PAH-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
+  db.requests.unshift({id:ref,problem:String(problem).slice(0,2000),location:String(location).slice(0,120),status:"Needs PAH Review",createdAt:new Date().toISOString(),language});
+  await saveDB();
+  return res.json({found:false,reference:ref,message:language==="en"?"We could not find a verified match yet. Your request has been sent to PAH for review.":"Humein abhi is maslay ka tasdeeq-shuda hal nahi mila. Aapki request PAH review ke liye bhej di gayi hai.",next:"PAH team will review this request."});
+ }
+ const results=matches.map(({_score,...x})=>x);
+ res.json({found:true,results,notice:language==="en"?"Guidance is based on PAH's published records. Confirm changing fees and requirements on the official source before applying.":"Yeh rehnumai PAH ke published records par mabni hai. Fees aur requirements apply karne se pehle official source se zaroor confirm karein."});
 });
-app.post("/api/register", async (req,res)=>{
-  const name=clean(req.body.name,80), email=clean(req.body.email,120).toLowerCase(), password=String(req.body.password||"");
-  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<8) return res.status(400).json({error:"Name, valid email, and password (at least 8 characters) are required."});
-  const users=await load("users");
-  if(users.some(u=>u.email===email)) return res.status(409).json({error:"This email is already registered."});
-  const user={id:crypto.randomUUID(),name,email,password:await bcrypt.hash(password,10),role:"user",createdAt:new Date().toISOString()};
-  users.push(user); await save("users",users);
-  res.json({token:makeToken(user),user:{id:user.id,name,email,role:user.role}});
+app.post("/api/requests",async(req,res)=>{
+ const {problem,location="",language="ur"}=req.body||{};
+ if(!problem)return res.status(400).json({error:"Problem required"});
+ const ref="PAH-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,6).toUpperCase();
+ db.requests.unshift({id:ref,problem:String(problem).slice(0,2000),location:String(location).slice(0,120),status:"Needs PAH Review",createdAt:new Date().toISOString(),language});
+ await saveDB();res.json({ok:true,reference:ref});
 });
-app.post("/api/login", async (req,res)=>{
-  const email=clean(req.body.email,120).toLowerCase(), password=String(req.body.password||"");
-  if(email===ADMIN_EMAIL && await bcrypt.compare(password, await bcrypt.hash(ADMIN_PASSWORD,10)).catch(()=>false)) {
-    const user={id:"admin",email:ADMIN_EMAIL,role:"admin",name:"PAH Admin"};
-    return res.json({token:makeToken(user),user});
-  }
-  const users=await load("users"), user=users.find(u=>u.email===email);
-  if(!user || !await bcrypt.compare(password,user.password)) return res.status(401).json({error:"Email or password is incorrect."});
-  res.json({token:makeToken(user),user:{id:user.id,name:user.name,email:user.email,role:user.role}});
+app.get("/api/track/:id",(req,res)=>{
+ const r=db.requests.find(x=>x.id.toLowerCase()===req.params.id.toLowerCase());
+ if(!r)return res.status(404).json({error:"Reference not found"});
+ res.json({reference:r.id,status:r.status,updatedAt:r.updatedAt||r.createdAt});
 });
-app.post("/api/solve", async (req,res)=>{
-  const problem=clean(req.body.problem,1800), city=clean(req.body.city,80), language=req.body.language==="en"?"en":"ur";
-  if(problem.length<8) return res.status(400).json({error:"Please describe your problem in a little more detail."});
-  const records=await retrieve(problem,city);
-  const answer=await aiCompose(problem,city,language,records);
-  let requestRef=null;
-  if(!records.length || !answer) {
-    const requests=await load("requests");
-    requestRef="PAH-"+Date.now().toString(36).toUpperCase()+"-"+crypto.randomBytes(2).toString("hex").toUpperCase();
-    requests.push({id:crypto.randomUUID(),ref:requestRef,problem,city,language,status:"Needs PAH review",createdAt:new Date().toISOString(),userId:req.user?.id||null});
-    await save("requests",requests);
-  }
-  res.json({
-    answer: answer || null,
-    matched:records.map(({_score,...r})=>r),
-    fallback:!answer,
-    requestRef,
-    message: answer ? "Guidance prepared from PAH's approved records." : records.length ? "Relevant PAH records found. Review the steps and source details below; an automatic AI explanation is not enabled or available." : "We could not find a verified matching solution yet. Your request has been sent for PAH review.",
-    aiEnabled:!!process.env.OPENAI_API_KEY
-  });
+app.post("/api/admin/login",async(req,res)=>{
+ const {email,password}=req.body||{};
+ const adminEmail=process.env.ADMIN_EMAIL, adminPassword=process.env.ADMIN_PASSWORD;
+ if(!adminEmail||!adminPassword)return res.status(503).json({error:"Admin credentials are not configured in Render environment variables."});
+ if(String(email||"").toLowerCase()!==adminEmail.toLowerCase() || !await bcrypt.compare(String(password||""),await bcrypt.hash(adminPassword,10))){
+  return res.status(401).json({error:"Email or password is incorrect."});
+ }
+ const token=jwt.sign({email:adminEmail,role:"admin"},JWT_SECRET,{expiresIn:"12h"});
+ res.json({token,email:adminEmail});
 });
-app.post("/api/requests", async (req,res)=>{
-  const problem=clean(req.body.problem,1800), city=clean(req.body.city,80);
-  if(problem.length<8) return res.status(400).json({error:"Please describe your issue."});
-  const requests=await load("requests"), ref="PAH-"+Date.now().toString(36).toUpperCase()+"-"+crypto.randomBytes(2).toString("hex").toUpperCase();
-  requests.push({id:crypto.randomUUID(),ref,problem,city,status:"New",createdAt:new Date().toISOString()});
-  await save("requests",requests); res.json({ref});
+app.get("/api/admin/data",auth,(req,res)=>res.json({solutions:db.solutions,requests:db.requests,issues:db.issues}));
+app.post("/api/admin/solutions",auth,async(req,res)=>{
+ const x=req.body||{};
+ if(!x.title||!x.summary||!x.sourceUrl)return res.status(400).json({error:"Title, summary and source URL are required."});
+ const item={id:x.id||("sol-"+Date.now()),title:String(x.title).slice(0,160),category:String(x.category||"General"),keywords:Array.isArray(x.keywords)?x.keywords.map(String):String(x.keywords||"").split(",").map(s=>s.trim()).filter(Boolean),province:String(x.province||"Pakistan"),summary:String(x.summary).slice(0,1500),steps:Array.isArray(x.steps)?x.steps:String(x.steps||"").split("\n").map(s=>s.trim()).filter(Boolean),documents:Array.isArray(x.documents)?x.documents:String(x.documents||"").split("\n").map(s=>s.trim()).filter(Boolean),fee:String(x.fee||"Confirm from official source"),officialUrl:String(x.officialUrl||x.sourceUrl),contact:String(x.contact||""),sourceUrl:String(x.sourceUrl),verifiedAt:String(x.verifiedAt||new Date().toISOString().slice(0,10)),published:x.published!==false};
+ const i=db.solutions.findIndex(s=>s.id===item.id);if(i>=0)db.solutions[i]=item;else db.solutions.unshift(item);
+ await saveDB();res.json({ok:true,item});
 });
-app.get("/api/track/:ref", async (req,res)=>{
-  const r=(await load("requests")).find(x=>x.ref.toLowerCase()===clean(req.params.ref,60).toLowerCase());
-  if(!r) return res.status(404).json({error:"Reference not found."});
-  res.json({ref:r.ref,status:r.status,createdAt:r.createdAt,reply:r.reply||"Your request is in the PAH review queue."});
+app.delete("/api/admin/solutions/:id",auth,async(req,res)=>{db.solutions=db.solutions.filter(x=>x.id!==req.params.id);await saveDB();res.json({ok:true});});
+app.patch("/api/admin/requests/:id",auth,async(req,res)=>{
+ const r=db.requests.find(x=>x.id===req.params.id);if(!r)return res.status(404).json({error:"Request not found"});
+ r.status=req.body.status;r.adminNote=String(req.body.adminNote||"").slice(0,1000);r.updatedAt=new Date().toISOString();await saveDB();res.json({ok:true});
 });
-app.post("/api/issues", async (req,res)=>{
-  const description=clean(req.body.description,1500), city=clean(req.body.city,80);
-  if(description.length<8) return res.status(400).json({error:"Please describe the issue."});
-  const issues=await load("issues"); issues.push({id:crypto.randomUUID(),description,city,status:"New",createdAt:new Date().toISOString()}); await save("issues",issues);
-  res.json({ok:true});
-});
-app.get("/api/admin/data", auth, admin, async (req,res)=>{
-  res.json({requests:await load("requests"),issues:await load("issues"),knowledge:await load("knowledge"),directory:await load("directory"),users:(await load("users")).map(({password,...u})=>u)});
-});
-app.patch("/api/admin/requests/:id", auth, admin, async (req,res)=>{
-  const arr=await load("requests"), r=arr.find(x=>x.id===req.params.id); if(!r) return res.status(404).json({error:"Not found"});
-  r.status=clean(req.body.status,60)||r.status; r.reply=clean(req.body.reply,1000); await save("requests",arr); res.json({ok:true});
-});
-app.patch("/api/admin/issues/:id", auth, admin, async (req,res)=>{
-  const arr=await load("issues"), r=arr.find(x=>x.id===req.params.id); if(!r) return res.status(404).json({error:"Not found"});
-  r.status=clean(req.body.status,60)||r.status; await save("issues",arr); res.json({ok:true});
-});
-app.post("/api/admin/knowledge", auth, admin, async (req,res)=>{
-  const r=req.body||{};
-  if(!clean(r.title,120)||!clean(r.summary,1000)||!clean(r.sourceUrl,300)) return res.status(400).json({error:"Title, summary and source URL are required."});
-  const arr=await load("knowledge");
-  const item={id:r.id||crypto.randomUUID(),title:clean(r.title,120),category:clean(r.category,60),keywords:Array.isArray(r.keywords)?r.keywords.map(x=>clean(x,60)).slice(0,30):[],provinces:Array.isArray(r.provinces)?r.provinces.map(x=>clean(x,60)).slice(0,10):["Pakistan"],summary:clean(r.summary,1000),steps:Array.isArray(r.steps)?r.steps.map(x=>clean(x,300)).slice(0,12):[],documents:Array.isArray(r.documents)?r.documents.map(x=>clean(x,200)).slice(0,12):[],fee:clean(r.fee,120),processingTime:clean(r.processingTime,120),officialUrl:clean(r.officialUrl,300),sourceName:clean(r.sourceName,120),sourceUrl:clean(r.sourceUrl,300),verifiedStatus:clean(r.verifiedStatus,40)||"Needs rechecking",lastVerified:clean(r.lastVerified,80)||"Not yet verified",disclaimer:clean(r.disclaimer,300)};
-  const idx=arr.findIndex(x=>x.id===item.id); if(idx>=0) arr[idx]=item; else arr.unshift(item);
-  await save("knowledge",arr); res.json({ok:true,item});
-});
-app.delete("/api/admin/knowledge/:id", auth, admin, async (req,res)=>{
-  await save("knowledge",(await load("knowledge")).filter(x=>x.id!==req.params.id)); res.json({ok:true});
-});
-app.post("/api/admin/directory", auth, admin, async (req,res)=>{
-  const r=req.body||{}; if(!clean(r.name,120)) return res.status(400).json({error:"Name required"});
-  const arr=await load("directory"); arr.unshift({id:crypto.randomUUID(),name:clean(r.name,120),category:clean(r.category,60),city:clean(r.city,80),address:clean(r.address,200),phone:clean(r.phone,50),url:clean(r.url,300),sourceUrl:clean(r.sourceUrl,300),verified:!!r.verified,published:!!r.published}); await save("directory",arr); res.json({ok:true});
-});
-app.use((err,req,res,next)=>{ console.error(err); res.status(500).json({error:"Something went wrong. Please try again."}); });
-init().then(()=>app.listen(PORT, "0.0.0.0", ()=>console.log(`PAH running on ${PORT}`))).catch(e=>{console.error(e);process.exit(1);});
+app.post("/api/admin/issues",auth,async(req,res)=>{db.issues.unshift({...req.body,id:"ISS-"+Date.now(),createdAt:new Date().toISOString()});await saveDB();res.json({ok:true});});
+app.get("*",(req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
+loadDB().then(()=>app.listen(PORT,()=>console.log(`PAH running on ${PORT}`)));

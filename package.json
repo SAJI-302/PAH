@@ -1,23 +1,14 @@
 {
   "name": "pakistan-awam-help",
   "version": "3.0.0",
-  "description": "Pakistan Awam Help - practical public problem solving platform",
+  "description": "Pakistan Awam Help - automatic verified solution finder",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
-  },
-  "engines": {
-    "node": ">=18"
-  },
+  "scripts": {"start": "node server.js"},
   "dependencies": {
-    "@upstash/redis": "^1.34.3",
     "bcryptjs": "^2.4.3",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
-    "jsonwebtoken": "^9.0.2",
-    "openai": "^4.77.0",
-    "dotenv": "^16.4.7"
+    "jsonwebtoken": "^9.0.2"
   }
 }
