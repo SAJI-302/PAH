@@ -1,0 +1,143 @@
+[
+  {
+    "id": "pah-demo-education-001",
+    "title": "School or college scholarship information",
+    "category": "Education",
+    "keywords": [
+      "scholarship",
+      "wazifa",
+      "taleem",
+      "fee help",
+      "student financial help",
+      "تعلیمی وظیفہ",
+      "اسکالرشپ"
+    ],
+    "provinces": [
+      "Pakistan"
+    ],
+    "summary": "Scholarship eligibility, dates, and application process depend on the specific scholarship and institution. This starter record is general guidance only.",
+    "steps": [
+      "Identify the exact scholarship name and whether it is federal, provincial, university, or private.",
+      "Check the official institution or scholarship website for current eligibility and opening dates.",
+      "Prepare only the documents specifically requested by that official scheme, commonly recent academic records and proof of identity.",
+      "Do not pay an agent or share passwords/OTP codes. Confirm any fee directly on the official portal."
+    ],
+    "documents": [
+      "Requirements vary by scheme; check its official notice before preparing documents."
+    ],
+    "fee": "Not confirmed; depends on the scheme.",
+    "processingTime": "Depends on the scholarship provider.",
+    "officialUrl": "https://www.hec.gov.pk/",
+    "sourceName": "Higher Education Commission (HEC)",
+    "sourceUrl": "https://www.hec.gov.pk/",
+    "verifiedStatus": "Needs rechecking",
+    "lastVerified": "Starter record — verify before relying on it",
+    "disclaimer": "This is general guidance, not confirmation that a particular scholarship is currently open."
+  },
+  {
+    "id": "pah-demo-complaint-001",
+    "title": "How to find the right government complaint channel",
+    "category": "Government",
+    "keywords": [
+      "complaint",
+      "shikayat",
+      "government office",
+      "department complaint",
+      "درخواست",
+      "شکایت"
+    ],
+    "provinces": [
+      "Pakistan"
+    ],
+    "summary": "The correct complaint channel depends on the department and province. First identify the department responsible for the issue.",
+    "steps": [
+      "Write down the department name, the issue, and the date(s) it happened.",
+      "Check that department's official website for its complaint or contact section.",
+      "Keep a copy of your application and any reference number.",
+      "If the issue is urgent or involves immediate danger, contact the relevant emergency service instead of waiting for an online complaint."
+    ],
+    "documents": [
+      "Keep copies of relevant receipts, letters, and previous complaint references. Do not upload sensitive originals to an unverified website."
+    ],
+    "fee": "No general fee can be confirmed; check the specific department's official channel.",
+    "processingTime": "Varies by department.",
+    "officialUrl": "https://pakistan.gov.pk/",
+    "sourceName": "Government of Pakistan portal",
+    "sourceUrl": "https://pakistan.gov.pk/",
+    "verifiedStatus": "Needs rechecking",
+    "lastVerified": "Starter record — verify before relying on it",
+    "disclaimer": "This record does not identify a specific department or guarantee a complaint outcome."
+  },
+  {
+    "id": "pah-demo-jobs-001",
+    "title": "Finding official government job advertisements",
+    "category": "Jobs & Careers",
+    "keywords": [
+      "job",
+      "jobs",
+      "vacancy",
+      "government job",
+      "naukri",
+      "rozgar",
+      "سرکاری نوکری",
+      "ملازمت"
+    ],
+    "provinces": [
+      "Pakistan"
+    ],
+    "summary": "Government vacancies are announced by the recruiting department or an authorized testing/recruitment body. Always verify the advertisement and deadline from the official source.",
+    "steps": [
+      "Identify the recruiting department and the exact post title.",
+      "Read the official advertisement for age, education, domicile, experience, physical standards, and deadline.",
+      "Apply only through the application link stated in the official advertisement.",
+      "Save the submitted form and payment receipt, if a fee is officially required."
+    ],
+    "documents": [
+      "Documents vary by post. Follow the official advertisement; do not assume that every post needs the same documents."
+    ],
+    "fee": "Depends on the recruitment body and post; verify from the official advertisement.",
+    "processingTime": "Depends on the recruitment schedule.",
+    "officialUrl": "https://njp.gov.pk/",
+    "sourceName": "National Jobs Portal",
+    "sourceUrl": "https://njp.gov.pk/",
+    "verifiedStatus": "Needs rechecking",
+    "lastVerified": "Starter record — verify before relying on it",
+    "disclaimer": "A portal listing does not guarantee that a vacancy is open today. Confirm the closing date."
+  },
+  {
+    "id": "pah-demo-health-001",
+    "title": "Finding a government hospital or health service",
+    "category": "Health",
+    "keywords": [
+      "hospital",
+      "doctor",
+      "health",
+      "medical",
+      "sehat",
+      "clinic",
+      "ہسپتال",
+      "صحت"
+    ],
+    "provinces": [
+      "Pakistan"
+    ],
+    "summary": "The right public health facility depends on the city, urgency, and type of care needed.",
+    "steps": [
+      "For a life-threatening emergency, go to the nearest emergency department or contact local emergency services immediately.",
+      "For non-emergency care, identify the relevant public hospital in your city and confirm its department and timings through an official channel.",
+      "Carry relevant previous prescriptions and reports if you already have them.",
+      "Do not delay urgent medical care while waiting for an online response."
+    ],
+    "documents": [
+      "Bring available identity information and previous medical records if appropriate; requirements vary by facility."
+    ],
+    "fee": "Facility and service dependent; confirm directly with the hospital.",
+    "processingTime": "Varies by facility and service.",
+    "officialUrl": "https://www.nhsrc.gov.pk/",
+    "sourceName": "Ministry of National Health Services",
+    "sourceUrl": "https://www.nhsrc.gov.pk/",
+    "verifiedStatus": "Needs rechecking",
+    "lastVerified": "Starter record — verify before relying on it",
+    "disclaimer": "PAH is not a medical provider and this guidance is not a diagnosis."
+  }
+]
